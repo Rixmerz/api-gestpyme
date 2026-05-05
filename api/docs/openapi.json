@@ -1,0 +1,286 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "GestPyme API",
+    "description": "API REST de gestión de inventario para PyMEs. Multi-tenant, JWT + roles, persistencia en MongoDB.",
+    "version": "1.0.0",
+    "contact": { "name": "Equipo Backend" }
+  },
+  "servers": [
+    { "url": "http://localhost:8080", "description": "Local" }
+  ],
+  "tags": [
+    { "name": "Auth" },
+    { "name": "Health" },
+    { "name": "Productos" },
+    { "name": "Stock" },
+    { "name": "Sucursales" },
+    { "name": "Reportes" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "parameters": {
+      "TenantHeader": {
+        "name": "X-Tenant-ID",
+        "in": "header",
+        "required": false,
+        "description": "ID del tenant. Opcional si el JWT ya contiene tenant; si se envía debe coincidir.",
+        "schema": { "type": "string", "example": "demo" }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": { "error": { "type": "string", "example": "credenciales inválidas" } }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["username", "password"],
+        "properties": {
+          "username": { "type": "string", "example": "admin" },
+          "password": { "type": "string", "example": "admin123" },
+          "tenant":   { "type": "string", "example": "demo" }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "token":      { "type": "string", "example": "eyJhbGciOiJIUzI1NiIs..." },
+          "tenant":     { "type": "string", "example": "demo" },
+          "role":       { "type": "string", "example": "admin" },
+          "expires_in": { "type": "integer", "example": 86400 }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "id":         { "type": "string", "example": "69f931aace049b3c11a50952" },
+          "tenant_id":  { "type": "string", "example": "demo" },
+          "sku":        { "type": "string", "example": "SKU-1001" },
+          "nombre":     { "type": "string", "example": "Coca-Cola 1.5L" },
+          "categoria":  { "type": "string", "example": "bebidas" },
+          "precio":     { "type": "number", "example": 1990 },
+          "costo":      { "type": "number", "example": 1200 },
+          "stock":      { "type": "integer", "example": 24 },
+          "stock_min":  { "type": "integer", "example": 5 },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ProductInput": {
+        "type": "object",
+        "required": ["sku", "nombre", "precio"],
+        "properties": {
+          "sku":       { "type": "string", "example": "SKU-1001" },
+          "nombre":    { "type": "string", "example": "Coca-Cola 1.5L" },
+          "categoria": { "type": "string", "example": "bebidas" },
+          "precio":    { "type": "number", "example": 1990 },
+          "costo":     { "type": "number", "example": 1200 },
+          "stock":     { "type": "integer", "example": 24 },
+          "stock_min": { "type": "integer", "example": 5 }
+        }
+      },
+      "MovementInput": {
+        "type": "object",
+        "required": ["producto_id", "tipo", "cantidad"],
+        "properties": {
+          "producto_id": { "type": "string", "example": "69f931aace049b3c11a50952" },
+          "sucursal_id": { "type": "string", "example": "centro" },
+          "tipo":        { "type": "string", "enum": ["entrada", "salida", "ajuste"], "example": "entrada" },
+          "cantidad":    { "type": "integer", "example": 10 },
+          "motivo":      { "type": "string", "example": "compra a proveedor" }
+        }
+      },
+      "Movement": {
+        "type": "object",
+        "properties": {
+          "id":          { "type": "string" },
+          "tenant_id":   { "type": "string", "example": "demo" },
+          "producto_id": { "type": "string" },
+          "sucursal_id": { "type": "string", "example": "centro" },
+          "tipo":        { "type": "string", "example": "entrada" },
+          "cantidad":    { "type": "integer", "example": 10 },
+          "motivo":      { "type": "string", "example": "compra a proveedor" },
+          "usuario":     { "type": "string", "example": "admin" },
+          "created_at":  { "type": "string", "format": "date-time" }
+        }
+      },
+      "StockResponse": {
+        "type": "object",
+        "properties": {
+          "producto_id": { "type": "string", "example": "69f931aace049b3c11a50952" },
+          "sku":         { "type": "string", "example": "SKU-1001" },
+          "nombre":      { "type": "string", "example": "Coca-Cola 1.5L" },
+          "stock":       { "type": "integer", "example": 24 },
+          "movimientos": { "type": "array", "items": { "$ref": "#/components/schemas/Movement" } }
+        }
+      },
+      "Branch": {
+        "type": "object",
+        "properties": {
+          "id":         { "type": "string", "example": "69f931aace049b3c11a50970" },
+          "tenant_id":  { "type": "string", "example": "demo" },
+          "codigo":     { "type": "string", "example": "centro" },
+          "nombre":     { "type": "string", "example": "Sucursal Centro" },
+          "direccion":  { "type": "string", "example": "Av. Apoquindo 1234, Santiago" },
+          "activa":     { "type": "boolean", "example": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "BranchInput": {
+        "type": "object",
+        "required": ["codigo", "nombre"],
+        "properties": {
+          "codigo":    { "type": "string", "example": "centro" },
+          "nombre":    { "type": "string", "example": "Sucursal Centro" },
+          "direccion": { "type": "string", "example": "Av. Apoquindo 1234, Santiago" },
+          "activa":    { "type": "boolean", "example": true }
+        }
+      },
+      "LowStockItem": {
+        "type": "object",
+        "properties": {
+          "id":        { "type": "string" },
+          "sku":       { "type": "string", "example": "SKU-1001" },
+          "nombre":    { "type": "string", "example": "Coca-Cola 1.5L" },
+          "stock":     { "type": "integer", "example": 2 },
+          "stock_min": { "type": "integer", "example": 5 }
+        }
+      },
+      "Valorizacion": {
+        "type": "object",
+        "properties": {
+          "total_productos":  { "type": "integer", "example": 42 },
+          "unidades_totales": { "type": "integer", "example": 1530 },
+          "valor_total":      { "type": "number", "example": 2879500 }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Liveness probe",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "example": { "status": "ok" } } } } }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Readiness probe (ping a Mongo)",
+        "responses": {
+          "200": { "description": "Ready", "content": { "application/json": { "example": { "status": "ready" } } } },
+          "503": { "description": "Mongo no disponible", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Obtiene un JWT",
+        "description": "Usuarios demo: admin/admin123, operador/oper123, lectura/read123",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" }, "example": { "username": "admin", "password": "admin123", "tenant": "demo" } } }
+        },
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } },
+          "401": { "description": "Credenciales inválidas", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/v1/products": {
+      "get": {
+        "tags": ["Productos"], "summary": "Lista productos", "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantHeader" },
+          { "name": "q", "in": "query", "description": "Búsqueda full-text en nombre/categoría", "schema": { "type": "string", "example": "coca" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } } } } } }
+      },
+      "post": {
+        "tags": ["Productos"], "summary": "Crea un producto", "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/TenantHeader" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductInput" }, "example": { "sku": "SKU-1001", "nombre": "Coca-Cola 1.5L", "categoria": "bebidas", "precio": 1990, "costo": 1200, "stock": 24, "stock_min": 5 } } } },
+        "responses": {
+          "201": { "description": "Creado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } } },
+          "400": { "description": "Input inválido", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/v1/products/{id}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/TenantHeader" },
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "example": "69f931aace049b3c11a50952" } }
+      ],
+      "get":    { "tags": ["Productos"], "summary": "Obtiene un producto", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } } }, "404": { "description": "No encontrado" } } },
+      "put":    {
+        "tags": ["Productos"], "summary": "Actualiza un producto", "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductInput" }, "example": { "precio": 2190, "stock_min": 10 } } } },
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } } } }
+      },
+      "delete": { "tags": ["Productos"], "summary": "Elimina un producto", "security": [{ "bearerAuth": [] }], "responses": { "204": { "description": "Eliminado" }, "404": { "description": "No encontrado" } } }
+    },
+    "/api/v1/stock/movements": {
+      "post": {
+        "tags": ["Stock"], "summary": "Registra movimiento (entrada/salida/ajuste)", "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/TenantHeader" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MovementInput" }, "example": { "producto_id": "69f931aace049b3c11a50952", "sucursal_id": "centro", "tipo": "entrada", "cantidad": 10, "motivo": "compra a proveedor" } } } },
+        "responses": { "201": { "description": "Creado" }, "404": { "description": "Producto no encontrado" } }
+      }
+    },
+    "/api/v1/stock/{producto_id}": {
+      "get": {
+        "tags": ["Stock"], "summary": "Stock actual + historial de movimientos", "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantHeader" },
+          { "name": "producto_id", "in": "path", "required": true, "schema": { "type": "string", "example": "69f931aace049b3c11a50952" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StockResponse" } } } } }
+      }
+    },
+    "/api/v1/branches": {
+      "get": {
+        "tags": ["Sucursales"], "summary": "Lista sucursales", "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/TenantHeader" }],
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Branch" } } } } } }
+      },
+      "post": {
+        "tags": ["Sucursales"], "summary": "Crea sucursal", "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/TenantHeader" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BranchInput" }, "example": { "codigo": "centro", "nombre": "Sucursal Centro", "direccion": "Av. Apoquindo 1234, Santiago", "activa": true } } } },
+        "responses": { "201": { "description": "Creada", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Branch" } } } } }
+      }
+    },
+    "/api/v1/branches/{id}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/TenantHeader" },
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get":    { "tags": ["Sucursales"], "summary": "Obtiene sucursal", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Branch" } } } } } },
+      "put":    { "tags": ["Sucursales"], "summary": "Actualiza sucursal", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BranchInput" }, "example": { "nombre": "Sucursal Centro Renovada", "activa": false } } } }, "responses": { "200": { "description": "OK" } } },
+      "delete": { "tags": ["Sucursales"], "summary": "Elimina sucursal", "security": [{ "bearerAuth": [] }], "responses": { "204": { "description": "Eliminada" } } }
+    },
+    "/api/v1/reports/low-stock": {
+      "get": {
+        "tags": ["Reportes"], "summary": "Productos bajo umbral mínimo", "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantHeader" },
+          { "name": "threshold", "in": "query", "schema": { "type": "integer", "default": 5, "example": 5 } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/LowStockItem" } } } } } }
+      }
+    },
+    "/api/v1/reports/valorizacion": {
+      "get": {
+        "tags": ["Reportes"], "summary": "Valorización del inventario", "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/TenantHeader" }],
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Valorizacion" } } } } }
+      }
+    }
+  }
+}
