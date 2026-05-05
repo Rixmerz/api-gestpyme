@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: gestpyme-api
+    runtime: go
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: go build -tags netgo -ldflags '-s -w' -o app ./cmd/api
+    startCommand: ./app
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: COLECCION
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PORT
+        value: "10000"
